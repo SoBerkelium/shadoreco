@@ -1,0 +1,12 @@
+node_modules/
+.DS_Store
+*.ipa
+build/
+ios/App/Pods/
+ios/App/App/public/
+ios/DerivedData/
+# バイナリはpushしない（アイコンは assets/icon.png.b64 から復元、生成PNGはCIで作る）
+assets/*.png
+icon-512.png
+ios/App/App/Assets.xcassets/**/*.png
+*.png
