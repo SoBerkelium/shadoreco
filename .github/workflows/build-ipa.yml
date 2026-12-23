@@ -1,0 +1,81 @@
+name: Build unsigned IPA (AltStore Classic)
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "バージョン（例: 1.0.0）"
+        required: true
+        default: "1.0.0"
+      release_tag:
+        description: "GitHub Releaseのタグ（例: v1.0.0）"
+        required: true
+        default: "v1.0.0"
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  build-ipa:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Restore icon and generate iOS assets
+        run: |
+          set -euo pipefail
+          base64 -d assets/icon.png.b64 > assets/icon.png
+          file assets/icon.png
+          npx capacitor-assets generate --ios
+          sips -z 512 512 assets/icon.png --out icon-512.png
+      - name: Capacitor sync (iOS)
+        run: npx cap sync ios
+      - name: Show Xcode version
+        run: xcodebuild -version
+      - name: Build unsigned .app
+        run: |
+          set -euo pipefail
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/DerivedData CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+      - name: Package IPA
+        run: |
+          set -euo pipefail
+          APP_PATH="$(find build/DerivedData/Build/Products -maxdepth 2 -name '*.app' -type d | head -n 1)"
+          echo "Built app: ${APP_PATH}"
+          test -n "${APP_PATH}"
+          plutil -p "${APP_PATH}/Info.plist" | grep -E 'NSMicrophoneUsageDescription|NSSpeechRecognitionUsageDescription'
+          rm -rf Payload Shadoreco.ipa
+          mkdir Payload
+          cp -R "${APP_PATH}" Payload/
+          zip -r Shadoreco.ipa Payload > /dev/null
+          ls -lh Shadoreco.ipa
+      - name: Generate AltStore source.json
+        env:
+          VERSION: ${{ inputs.version || '1.0.0' }}
+          RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then VERSION="${RELEASE_TAG#v}"; export VERSION; fi
+          export DOWNLOAD_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/Shadoreco.ipa"
+          export ICON_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/icon-512.png"
+          export IPA_PATH="./Shadoreco.ipa"
+          node scripts/generate-source.mjs
+          cat source.json
+      - name: Upload IPA and source.json
+        uses: actions/upload-artifact@v4
+        with:
+          name: Shadoreco-ipa
+          path: |
+            Shadoreco.ipa
+            source.json
+            icon-512.png
+          if-no-files-found: error
