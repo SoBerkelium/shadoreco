@@ -34,7 +34,7 @@ jobs:
       - name: Restore icon and generate iOS assets
         run: |
           set -euo pipefail
-          base64 -d assets/icon.png.b64 > assets/icon.png
+          base64 -D -i assets/icon.png.b64 -o assets/icon.png
           file assets/icon.png
           npx capacitor-assets generate --ios
           sips -z 512 512 assets/icon.png --out icon-512.png
