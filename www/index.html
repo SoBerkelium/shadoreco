@@ -1515,36 +1515,82 @@
     #view-detail.saved-full .topbar .help-btn{margin-left:auto}
     /* The player itself, rounded like the artwork in the
        reference, in both modes (saved playback drops its
-       edge-to-edge frame here). */
+       edge-to-edge frame here). The frame is exactly 16:9:
+       its height comes from aspect-ratio, never a fixed
+       height, so at this column's width (about 300-360px on
+       a phone) the picture is neither letterboxed inside a
+       too-tall frame nor clipped at the side. The max-width
+       cap only bites on a very short screen, shrinking the
+       frame while keeping 16:9 instead of letting the grid
+       row squeeze its height (the 176px reserves the top
+       bar, two title lines, the controls and the gaps). */
     #view-detail #detailWidgetWrap,
     #view-detail.saved-full #detailWidgetWrap{
       grid-area:video;min-width:0;min-height:0;
-      /* Reserve the player's height before its iframe exists
-         (the embed's crop formula at this column's width), so
-         the poster shows at full size and the title and
-         controls never jump when the player lands. */
-      height:max(200px,calc(25px + 18.1vw));
+      width:100%;
+      max-width:min(100%,calc((100dvh - var(--safe-top) - var(--bottom-inset) - 176px) * 16 / 9));
+      aspect-ratio:16/9;height:auto;align-self:start;
+      overflow:hidden;
       padding:0;border:none;border-radius:18px;background:#000;
       box-shadow:var(--shadow-float);
     }
     #view-detail.saved-full #detailWidgetWrap::after{display:none}
+    /* Search mode plays through the YouGlish embed, whose
+       own video area is max(200px, 25px + 42% of its width)
+       tall (see the portrait crop above) -- taller than
+       16:9 at this column's width, with the 16:9 picture
+       letterboxed in its middle. So the iframe keeps that
+       height and is centred on the 16:9 frame: the frame
+       crops only the embed's black bars, equally top and
+       bottom, and the whole picture shows at its true
+       ratio. Forcing the iframe itself to the frame height
+       instead would cut the picture's bottom off, because
+       the embed's video area never goes below 200px. */
+    #view-detail #yg-detail,
+    #view-detail.saved-full #yg-detail{
+      position:absolute;inset:0;overflow:hidden;
+    }
     #view-detail #yg-detail iframe,
-    #view-detail.saved-full #yg-detail iframe{border-radius:18px}
+    #view-detail.saved-full #yg-detail iframe{
+      position:absolute;left:0;top:50%;transform:translateY(-50%);
+      width:100% !important;max-width:100% !important;
+      height:calc(max(200px,calc(25px + 42cqw))) !important;
+      border:0;border-radius:18px;display:block;
+    }
+    /* The poster shows the whole 16:9 thumbnail, never a
+       cover-crop that cuts its sides off in this frame. */
     #view-detail #detailPoster,
     #view-detail.saved-full #detailPoster{
-      inset:0;width:100%;height:100%;border-radius:18px;
+      inset:0;width:100%;height:100%;max-width:100%;
+      object-fit:contain;border-radius:18px;
     }
     #view-detail #detailSyncOverlay,
     #view-detail.saved-full #detailSyncOverlay{inset:0;border-radius:18px}
     #view-detail #detailLoading,
     #view-detail.saved-full #detailLoading{left:12px;bottom:12px}
-    /* Saved videos play in the plain YouTube player: give it
-       the frame's shape in flow so the wrap sizes to it. */
+    /* Saved videos play in the plain YouTube player, pinned
+       to all four edges of the 16:9 frame. The !important
+       sizes override the fixed width/height the player API
+       stamps on the iframe when it is created (640x390 by
+       default, and in portrait the full screen width, so
+       after rotating the iframe stayed portrait-wide and the
+       frame clipped the video's right side off). Absolute
+       positioning also keeps any stamped size from pushing
+       the frame's own box around. Frame and picture are
+       both 16:9, so nothing is letterboxed, stretched or
+       cut on any side. */
     #view-detail #ytSavedWrap{
-      position:relative;width:100%;aspect-ratio:16/9;max-height:100%;
+      position:absolute;inset:0;
+      width:100%;height:100%;max-width:100%;max-height:100%;
+      overflow:hidden;
     }
     #view-detail #ytSavedWrap iframe,
-    #view-detail.saved-full #ytSavedWrap iframe{border-radius:18px}
+    #view-detail.saved-full #ytSavedWrap iframe{
+      position:absolute;inset:0;
+      width:100% !important;height:100% !important;
+      max-width:100% !important;max-height:100% !important;
+      border:0;display:block;border-radius:18px;
+    }
     .detail-land-title{
       grid-area:title;display:-webkit-box;min-width:0;min-height:0;
       align-self:start;padding-top:2px;overflow:hidden;
@@ -1577,8 +1623,9 @@
       bottom:calc(var(--bottom-inset) + 16px);
     }
     /* Right side, search mode: the single caption large and
-       frameless, centred, with the recorder under it; the
-       whole side scrolls for the feedback. */
+       centred in the same gray frame it has in portrait, with
+       the recorder under it; the whole side scrolls for the
+       feedback. */
     #view-detail:not(.saved-full) .detail-scroll{
       grid-area:right;display:block;min-width:0;min-height:0;
       overflow-y:auto;overscroll-behavior:contain;
@@ -1586,45 +1633,53 @@
     }
     #view-detail:not(.saved-full) .detail-scroll::-webkit-scrollbar{display:none}
     #view-detail .detail-caption{
-      margin:0;padding:6px 4px;min-height:40dvh;
-      background:transparent;border:none;box-shadow:none;
-      font-size:clamp(28px,4.4vw,38px);font-weight:800;line-height:1.35;
+      margin:0;padding:18px;min-height:34dvh;
+      background:var(--surface);border:1px solid var(--hairline);
+      border-radius:24px;box-shadow:var(--shadow-card);
+      font-size:clamp(21px,3.2vw,28px);font-weight:800;line-height:1.35;
       letter-spacing:-.01em;
     }
     #view-detail .detail-caption .k-word{color:var(--muted)}
     #view-detail .detail-caption .k-word.done,
     #view-detail .detail-caption .k-word.active,
     #view-detail .detail-caption .k-word.tapped{color:var(--ink)}
-    #view-detail .detail-caption-ja{margin-top:10px;font-size:15px}
+    #view-detail .detail-caption-ja{margin-top:8px;font-size:13px}
     #view-detail:not(.saved-full) .record-zone{margin-top:10px}
     #view-detail:not(.saved-full) .record-btn{width:76px;height:76px}
     #view-detail:not(.saved-full) .rec-status{margin-top:8px;min-height:22px}
     #view-detail:not(.saved-full) .feedback{margin-top:16px;text-align:left}
     #view-detail:not(.saved-full) #detailError{margin-top:14px}
-    /* Right side, saved mode: the whole track as large bold
-       lines with no frames, the current line in full ink and
-       every other line gray, centred like lyrics. The list
-       starts a quarter down so the current line sits there
-       as it auto-scrolls (see subAnchorTop). */
+    /* Right side, saved mode: the whole track as bold lines,
+       each in the same gray frame (rounded card and border)
+       it has in portrait, the current line in full ink on
+       the stronger fill and every other line gray, centred
+       like lyrics inside its frame. The list starts a
+       quarter down so the current line sits there as it
+       auto-scrolls (see subAnchorTop), and the type is
+       sized so the next line below it is well in view
+       within the short landscape height, not just peeking. */
     #view-detail .sub-card{
       grid-area:right;min-width:0;min-height:0;background:transparent;
     }
     #view-detail .sub-list{
-      padding:26dvh 26px max(96px,44dvh);gap:24px;background:transparent;
+      padding:26dvh 22px max(96px,44dvh);gap:12px;background:transparent;
     }
     #view-detail .sub-line{
-      position:relative;padding:8px 40px;text-align:center;
-      background:transparent;border:none;box-shadow:none;
-      border-radius:18px;color:var(--muted);
+      position:relative;padding:16px 44px;text-align:center;
+      background:var(--surface);border:1px solid var(--hairline);
+      box-shadow:var(--shadow-card);
+      border-radius:20px;color:var(--muted);
     }
-    #view-detail .sub-line.current{background:transparent;color:var(--ink)}
+    #view-detail .sub-line.current{
+      background:var(--fill-strong);color:var(--ink);
+    }
     #view-detail .sub-line:active{background:var(--fill)}
     #view-detail .sub-en{
-      font-size:clamp(27px,4.3vw,37px);font-weight:800;
+      font-size:clamp(20px,3.1vw,27px);font-weight:800;
       line-height:1.35;letter-spacing:-.01em;
     }
     #view-detail .sub-ja{
-      margin:9px auto 0;text-align:center;font-size:15px;
+      margin:7px auto 0;text-align:center;font-size:13px;
     }
     #view-detail .sub-line.current .sub-word{color:var(--muted)}
     #view-detail .sub-line.current .sub-word.done,
@@ -1635,12 +1690,13 @@
        symmetric line padding keeps the text centred and
        still when the current line moves on. */
     #view-detail .sub-mic{
-      position:absolute;right:2px;top:50%;width:42px;height:42px;
+      position:absolute;right:10px;top:50%;width:42px;height:42px;
       transform:translateY(-50%);
     }
     #view-detail .sub-mic:active{transform:translateY(-50%) scale(.97)}
     #view-detail .sub-skeleton{
-      padding:8px 40px;background:transparent;border:none;
+      padding:16px 44px;border-radius:20px;
+      background:var(--surface);border:1px solid var(--hairline);
     }
     #view-detail .sub-note{padding:4px 26px 18px;background:transparent}
     /* Recording (or a load error) takes over the subtitle
@@ -1658,8 +1714,8 @@
       padding:16px 24px 24px;
     }
     #view-detail .detail-body.saved-mode.record-open .detail-caption{
-      display:flex;min-height:0;margin:14px 0 4px;padding:0;
-      font-size:clamp(22px,3.4vw,28px);
+      display:flex;min-height:0;margin:14px 0 4px;padding:16px;
+      font-size:clamp(19px,2.9vw,24px);
     }
     /* Bottom sheets get the wider, shorter screen's room. */
     #wordSheet{width:min(640px,94%);max-height:min(88dvh,640px)}
