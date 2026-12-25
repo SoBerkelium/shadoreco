@@ -18,10 +18,10 @@
       "versions": [
         {
           "version": "1.0.0",
-          "date": "2026-12-23",
+          "date": "2026-12-25",
           "localizedDescription": "最初のリリース",
           "downloadURL": "https://github.com/SoBerkelium/shadoreco/releases/download/v1.0.0/Shadoreco.ipa",
-          "size": 0,
+          "size": 1623543,
           "minOSVersion": "16.0"
         }
       ],
