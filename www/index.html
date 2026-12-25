@@ -106,6 +106,22 @@
     -webkit-overflow-scrolling:touch;scrollbar-width:none;
   }
   .view::-webkit-scrollbar{display:none}
+  /* Native app only (the class is added by script when the
+     Capacitor shell is detected): vertical scrolling stays
+     with the browser, horizontal edge swipes reach the
+     swipe-back handler instead of being taken over as a
+     scroll. The web page keeps its usual touch handling. */
+  html.native-app,html.native-app body,html.native-app .view,
+  html.native-app .results-scroll,html.native-app .sub-list{
+    touch-action:pan-y;
+  }
+  /* While an edge swipe is dragging, the screen follows the
+     finger with a solid edge, like iOS. */
+  .view.swipe-back-dragging{
+    background:var(--bg);
+    box-shadow:-16px 0 40px rgba(0,0,0,.16);
+    will-change:transform;
+  }
   button{transition:transform .18s ease,background-color .18s ease,opacity .18s ease}
   button:active{transform:scale(.97)}
   @media (prefers-reduced-motion: reduce){button{transition:none}button:active{transform:none}}
@@ -1426,6 +1442,64 @@
     border-radius:999px;background:var(--fill);color:var(--ink);
     font-weight:600;font-size:16px;
   }
+
+  /* ---------- Google sign-in: app link screen & web modal ----------
+     The app cannot sign in with Google inside its WebView (the
+     capacitor:// origin is not an authorized Google origin), so
+     it opens this screen in the external browser with a one-time
+     code; the screen covers everything else until the sign-in
+     is done. On the web, the Google button opens a small modal
+     holding Google's own rendered button. */
+  #googleLinkGate{
+    position:fixed;inset:0;z-index:85;background:var(--bg);
+    overflow-y:auto;overscroll-behavior:contain;
+    -webkit-overflow-scrolling:touch;scrollbar-width:none;
+    padding:calc(var(--safe-top) + 20px) 20px
+      calc(var(--safe-bottom) + 12px);
+  }
+  #googleLinkGate::-webkit-scrollbar{display:none}
+  .google-link-title{
+    margin:12px 0 0;color:var(--ink);
+    font-size:28px;font-weight:800;line-height:1.3;letter-spacing:.01em;
+  }
+  .google-link-card{
+    width:100%;margin-top:20px;padding:22px 18px;border-radius:24px;
+    background:var(--surface);border:1px solid var(--hairline);
+    box-shadow:var(--shadow-card);
+  }
+  .google-gis-button{
+    display:flex;justify-content:center;align-items:center;min-height:44px;
+  }
+  .google-auth-status{
+    margin-top:14px;min-height:24px;color:var(--muted);
+    font-size:14.5px;font-weight:600;line-height:1.65;
+  }
+  #googleLinkGate.done .google-auth-status{
+    margin-top:0;color:var(--ink);font-size:17px;font-weight:700;
+  }
+  .google-link-retry{
+    width:100%;min-height:50px;margin-top:14px;border:none;
+    border-radius:999px;background:var(--fill);color:var(--ink);
+    font-weight:600;font-size:16px;
+  }
+  #googleModalBackdrop{
+    position:fixed;inset:0;z-index:92;background:rgba(0,0,0,.40);
+  }
+  #googleModal{
+    position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);
+    z-index:93;width:min(380px,calc(100% - 40px));
+    max-height:calc(100dvh - 40px);overflow-y:auto;
+    border-radius:24px;padding:24px 20px 18px;text-align:center;
+    background:var(--surface);border:1px solid var(--hairline);
+    box-shadow:var(--shadow-float);
+  }
+  #googleModal h2{margin:0;font-size:20px;font-weight:800}
+  #googleModal .google-gis-button{margin-top:18px}
+  .google-modal-cancel{
+    width:100%;min-height:48px;margin-top:10px;border:none;
+    border-radius:999px;background:var(--fill);color:var(--ink);
+    font-weight:600;font-size:16px;
+  }
   .account-counts{display:flex;gap:10px;margin-top:18px}
   .account-counts div{
     flex:1;border-radius:16px;background:var(--fill);padding:14px 6px;
@@ -2303,6 +2377,34 @@
     </div>
   </div>
 </div>
+
+<!-- App Google sign-in link screen: opened in the external
+     browser from the app with ?googleLoginCode=CODE. It covers
+     the whole app (no search, no first-run screen) until the
+     sign-in completes and the user returns to the app. -->
+<div id="googleLinkGate" role="dialog" aria-modal="true" aria-labelledby="googleLinkTitle" hidden>
+  <div class="welcome-inner">
+    <img src="data:image/webp;base64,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" alt="" width="192" height="192" decoding="async" />
+    <h1 class="google-link-title" id="googleLinkTitle">アプリでGoogleログイン</h1>
+    <p class="welcome-lead" id="googleLinkLead">下のボタンでログインしたら、シャドレコのアプリに戻ってね</p>
+    <div class="google-link-card">
+      <div class="google-gis-button" id="googleLinkButton"></div>
+      <div class="google-auth-status" id="googleLinkStatus" aria-live="polite"></div>
+      <button type="button" class="google-link-retry" id="googleLinkRetry" hidden>もう一度試す</button>
+    </div>
+  </div>
+</div>
+
+<!-- Web Google sign-in: the Google button opens this small modal
+     with Google's own rendered button, instead of relying on
+     the One Tap prompt alone. -->
+<div id="googleModalBackdrop" hidden></div>
+<section id="googleModal" role="dialog" aria-modal="true" aria-labelledby="googleModalTitle" hidden>
+  <h2 id="googleModalTitle">Googleでログイン</h2>
+  <div class="google-gis-button" id="googleModalButton"></div>
+  <div class="google-auth-status" id="googleModalStatus" aria-live="polite"></div>
+  <button type="button" class="google-modal-cancel" id="googleModalCancel">キャンセル</button>
+</section>
 
 <!-- Bottom tab bar -->
 <nav class="tabbar" aria-label="メニュー">
@@ -3286,12 +3388,14 @@
      Signed out or offline, everything keeps working on this
      device exactly as before. */
   var SYNC_API = "https://pronunciation-shadowing.pages.dev/api";
-  /* Google sign-in. Fill in the client ID once the provider is
-     registered; while it is empty the button just says 設定中
-     and nothing else changes. The provider script loads lazily
-     on the first tap, never at startup, so search speed is
-     untouched. */
-  var GOOGLE_CLIENT_ID = "";
+  /* Google sign-in. The real client ID is injected at deploy
+     time and stays empty in this source; while it is empty the
+     web button just says 設定中. The native app never uses it
+     (it signs in through the external browser instead), so an
+     empty ID must not stop the app. The provider script loads
+     lazily on the first tap, never at startup, so search speed
+     is untouched. */
+  var GOOGLE_CLIENT_ID = "1097022502572-gp8s03v28rcj2mrkihu8kdad36tc4gmr.apps.googleusercontent.com";
   var SYNC_TOKEN_KEY = "pronunciation-shadowing:sync-token";
   var DELETED_SAVED_KEY = "pronunciation-shadowing:deleted-saved";
   var DELETED_WORDS_KEY = "pronunciation-shadowing:deleted-words";
@@ -6612,6 +6716,7 @@
      screen has painted. Later visits never open it by themselves;
      the ? at the top right of each screen is always there. */
   function maybeShowFirstHelp(){
+    if(googleLinkActive) return;
     var seen = false;
     try { seen = window.localStorage.getItem(HELP_SEEN_KEY) === "1"; }
     catch(e){}
@@ -6817,12 +6922,41 @@
   });
 
   /* ---------------- Google sign-in ----------------
-     The provider hands back an ID token; the sync API verifies
-     it and answers with the same {token, email, data} as the
-     email login, so the account and its sync are identical
-     however the user signed in. Until the client ID above is
-     filled in, the button only says 設定中. */
+     Three paths, one account: the sync API answers with the
+     same {token, email, data} as the email login, so the
+     account and its sync are identical however the user
+     signed in.
+     - Web: the button opens a small modal holding Google's
+       own rendered button (renderButton), and the credential
+       goes to /auth/google. No reliance on the One Tap prompt.
+     - Native app: Google sign-in cannot run inside the
+       WebView (capacitor://localhost is not an authorized
+       origin), so the app asks /auth/google/start for a
+       one-time code, opens the returned URL in the external
+       browser, and polls /auth/google/poll until the browser
+       side completes. This path never needs GOOGLE_CLIENT_ID,
+       so an empty ID must not stop it with 設定中.
+     - Link screen: the web page opened with
+       ?googleLoginCode=CODE shows only the app sign-in screen
+       and sends the credential to /auth/google/complete. */
+  var GOOGLE_PENDING_KEY = "pronunciation-shadowing:google-login-pending";
+  var GOOGLE_LINK_CODE_KEY = "pronunciation-shadowing:google-login-code";
   var providerScripts = {};
+  var googleCredentialHandler = null;
+  var googleGisInitialized = false;
+  var googleLinkCode = "";
+  var googleLinkActive = false;
+  var googleLinkDone = false;
+  var googleModalTrigger = null;
+  var googlePollTimer = null;
+  var googlePollInFlight = false;
+  function isNativeApp(){
+    if(window.location.protocol === "capacitor:") return true;
+    try {
+      return !!(window.Capacitor && window.Capacitor.isNativePlatform &&
+        window.Capacitor.isNativePlatform());
+    } catch(e){ return false; }
+  }
   function loadProviderScript(src){
     if(!providerScripts[src]){
       providerScripts[src] = new Promise(function(resolve, reject){
@@ -6839,7 +6973,36 @@
     }
     return providerScripts[src];
   }
-  function finishOAuthLogin(providerName, path, body, btn){
+  /* Load GIS once, initialize it once, and render Google's own
+     button into the given container. The credential is handed
+     to whichever screen rendered the button most recently. */
+  function ensureGoogleButton(container, handler){
+    googleCredentialHandler = handler;
+    return loadProviderScript("https://accounts.google.com/gsi/client")
+      .then(function(){
+        if(!window.google || !google.accounts || !google.accounts.id ||
+           !google.accounts.id.renderButton){
+          throw new Error("gis unavailable");
+        }
+        if(!googleGisInitialized){
+          google.accounts.id.initialize({
+            client_id: GOOGLE_CLIENT_ID,
+            callback: function(response){
+              if(googleCredentialHandler) googleCredentialHandler(response);
+            }
+          });
+          googleGisInitialized = true;
+        }
+        container.innerHTML = "";
+        var width = Math.max(240,
+          Math.min(320, container.clientWidth || 280));
+        google.accounts.id.renderButton(container, {
+          theme: "outline", size: "large", shape: "pill",
+          text: "signin_with", locale: "ja", width: width
+        });
+      });
+  }
+  function finishOAuthLogin(providerName, path, body, btn, onDone){
     return syncFetch(path, {
       method: "POST", body: JSON.stringify(body)
     }).then(function(res){
@@ -6848,54 +7011,317 @@
         var email = String(res.data.email).trim().toLowerCase();
         saveSyncToken(email, res.data.token);
         loginWithEmail(email, res.data.data || {});
+        if(onDone) onDone(true);
         return;
       }
       if(res.status === 404 || res.status === 501){
         showToast(providerName + "ログインは設定中です");
+      } else {
+        showToast(providerName + "でログインできませんでした");
+      }
+      if(onDone) onDone(false);
+    }, function(){
+      btn.disabled = false;
+      showToast("通信できませんでした。もう一度お試しください");
+      if(onDone) onDone(false);
+    });
+  }
+
+  /* Web: modal with Google's rendered button. */
+  function closeGoogleModal(){
+    $("googleModalBackdrop").hidden = true;
+    $("googleModal").hidden = true;
+    if(googleModalTrigger) googleModalTrigger.disabled = false;
+    googleModalTrigger = null;
+  }
+  function openGoogleModal(btn){
+    googleModalTrigger = btn;
+    btn.disabled = true;
+    $("googleModalBackdrop").hidden = false;
+    $("googleModal").hidden = false;
+    var status = $("googleModalStatus");
+    status.textContent = "読み込み中…";
+    ensureGoogleButton($("googleModalButton"), function(response){
+      if(!response || !response.credential){
+        status.textContent =
+          "ログインできませんでした。もう一度お試しください。";
         return;
       }
-      showToast(providerName + "でログインできませんでした");
+      status.textContent = "ログイン中…";
+      finishOAuthLogin("Google", "/auth/google",
+        { credential: response.credential }, btn, function(ok){
+          if(ok) closeGoogleModal();
+          else status.textContent =
+            "ログインできませんでした。もう一度お試しください。";
+        });
+    }).then(function(){
+      if(status.textContent === "読み込み中…") status.textContent = "";
+    }, function(){
+      status.textContent =
+        "Googleログインを読み込めませんでした。もう一度お試しください。";
+    });
+  }
+  $("googleModalCancel").addEventListener("click", closeGoogleModal);
+  $("googleModalBackdrop").addEventListener("click", closeGoogleModal);
+  document.addEventListener("keydown", function(e){
+    if(e.key === "Escape" && !$("googleModal").hidden) closeGoogleModal();
+  });
+
+  /* Native app: one-time code, external browser, polling. The
+     pending code is kept on the device so polling resumes
+     after the app is restarted, until it expires. */
+  function readGooglePending(){
+    try {
+      var raw = window.localStorage.getItem(GOOGLE_PENDING_KEY);
+      var data = raw ? JSON.parse(raw) : null;
+      if(data && data.code && data.expiresAt) return data;
+    } catch(e){}
+    return null;
+  }
+  function clearGooglePending(){
+    if(googlePollTimer){
+      clearTimeout(googlePollTimer);
+      googlePollTimer = null;
+    }
+    try { window.localStorage.removeItem(GOOGLE_PENDING_KEY); }
+    catch(e){}
+  }
+  function expireGooglePending(){
+    clearGooglePending();
+    showToast("もう一度Googleログインを押してね");
+  }
+  function scheduleGooglePoll(pending){
+    if(googlePollTimer) clearTimeout(googlePollTimer);
+    var remain = pending.expiresAt - Date.now();
+    if(remain <= 0){
+      googlePollTimer = null;
+      expireGooglePending();
+      return;
+    }
+    googlePollTimer = setTimeout(function(){
+      googlePollTimer = null;
+      pollGooglePending();
+    }, Math.min(2000, remain));
+  }
+  function pollGooglePending(){
+    if(googlePollInFlight) return;
+    var pending = readGooglePending();
+    if(!pending) return;
+    if(pending.expiresAt <= Date.now()){
+      expireGooglePending();
+      return;
+    }
+    if(googlePollTimer){
+      clearTimeout(googlePollTimer);
+      googlePollTimer = null;
+    }
+    googlePollInFlight = true;
+    syncFetch("/auth/google/poll", {
+      method: "POST",
+      body: JSON.stringify({ code: pending.code })
+    }).then(function(res){
+      googlePollInFlight = false;
+      var current = readGooglePending();
+      if(!current || current.code !== pending.code) return;
+      if(res.status === 200 && res.data && res.data.token &&
+         res.data.email){
+        var email = String(res.data.email).trim().toLowerCase();
+        clearGooglePending();
+        saveSyncToken(email, res.data.token);
+        loginWithEmail(email, res.data.data || {});
+        try {
+          var browser = window.Capacitor && window.Capacitor.Plugins &&
+            window.Capacitor.Plugins.Browser;
+          if(browser && browser.close){
+            var closing = browser.close();
+            if(closing && closing.catch) closing.catch(function(){});
+          }
+        } catch(e){}
+        return;
+      }
+      if(res.status === 410){
+        expireGooglePending();
+        return;
+      }
+      /* 202 pending, and any other answer: keep polling
+         until the code expires. */
+      scheduleGooglePoll(current);
+    }, function(){
+      googlePollInFlight = false;
+      var current = readGooglePending();
+      if(current && current.code === pending.code){
+        scheduleGooglePoll(current);
+      }
+    });
+  }
+  function resumeGooglePending(){
+    var pending = readGooglePending();
+    if(!pending) return;
+    if(pending.expiresAt <= Date.now()){
+      expireGooglePending();
+      return;
+    }
+    pollGooglePending();
+  }
+  /* Coming back to the app polls right away instead of
+     waiting for the next two-second tick. */
+  document.addEventListener("visibilitychange", function(){
+    if(!document.hidden && isNativeApp()) pollGooglePending();
+  });
+  window.addEventListener("focus", function(){
+    if(isNativeApp()) pollGooglePending();
+  });
+  window.addEventListener("pageshow", function(){
+    if(isNativeApp()) pollGooglePending();
+  });
+  function nativeGoogleLogin(btn){
+    btn.disabled = true;
+    syncFetch("/auth/google/start", {
+      method: "POST", body: JSON.stringify({})
+    }).then(function(res){
+      btn.disabled = false;
+      if(res.status !== 200 || !res.data || !res.data.code ||
+         !res.data.url){
+        showToast("Googleでログインできませんでした。もう一度お試しください");
+        return;
+      }
+      var expiresIn = Number(res.data.expiresIn);
+      var pending = {
+        code: String(res.data.code),
+        expiresAt: Date.now() +
+          ((expiresIn > 0 ? expiresIn : 300) * 1000)
+      };
+      try {
+        window.localStorage.setItem(GOOGLE_PENDING_KEY,
+          JSON.stringify(pending));
+      } catch(e){}
+      showToast("ブラウザでGoogleログインしたら、アプリに戻ってね");
+      pollGooglePending();
+      var url = String(res.data.url);
+      var browser = window.Capacitor && window.Capacitor.Plugins &&
+        window.Capacitor.Plugins.Browser;
+      if(browser && browser.open){
+        try {
+          var opening = browser.open({ url: url });
+          if(opening && opening.catch){
+            opening.catch(function(){ window.open(url, "_blank"); });
+          }
+        } catch(e){
+          window.open(url, "_blank");
+        }
+      } else {
+        window.open(url, "_blank");
+      }
     }, function(){
       btn.disabled = false;
       showToast("通信できませんでした。もう一度お試しください");
     });
   }
+
+  /* Link screen: the external-browser side of the app sign-in.
+     Only this screen shows; the credential completes the
+     one-time code on the server. */
+  function renderGoogleLinkButton(){
+    var status = $("googleLinkStatus");
+    var retry = $("googleLinkRetry");
+    retry.hidden = true;
+    if(!GOOGLE_CLIENT_ID){
+      status.textContent = "Googleログインは設定中です";
+      return;
+    }
+    status.textContent = "読み込み中…";
+    ensureGoogleButton($("googleLinkButton"), function(response){
+      if(googleLinkDone) return;
+      if(!response || !response.credential){
+        status.textContent =
+          "ログインできませんでした。もう一度お試しください。";
+        retry.hidden = false;
+        return;
+      }
+      status.textContent = "ログイン中…";
+      retry.hidden = true;
+      syncFetch("/auth/google/complete", {
+        method: "POST",
+        body: JSON.stringify({
+          code: googleLinkCode, credential: response.credential
+        })
+      }).then(function(res){
+        if(res.status === 200 && res.data && res.data.ok){
+          googleLinkDone = true;
+          try {
+            window.sessionStorage.removeItem(GOOGLE_LINK_CODE_KEY);
+          } catch(e){}
+          $("googleLinkGate").classList.add("done");
+          $("googleLinkLead").hidden = true;
+          $("googleLinkButton").hidden = true;
+          retry.hidden = true;
+          status.textContent = "ログインできたよ。アプリに戻ってね";
+          return;
+        }
+        status.textContent =
+          "ログインできませんでした。もう一度お試しください。";
+        retry.hidden = false;
+      }, function(){
+        status.textContent =
+          "通信できませんでした。もう一度お試しください。";
+        retry.hidden = false;
+      });
+    }).then(function(){
+      if(!googleLinkDone && status.textContent === "読み込み中…"){
+        status.textContent = "";
+      }
+    }, function(){
+      if(!googleLinkDone){
+        status.textContent =
+          "Googleログインを読み込めませんでした。もう一度お試しください。";
+        retry.hidden = false;
+      }
+    });
+  }
+  $("googleLinkRetry").addEventListener("click", renderGoogleLinkButton);
+  function maybeShowGoogleLinkGate(){
+    var code = "";
+    try {
+      var params = new URLSearchParams(window.location.search);
+      code = params.get("googleLoginCode") || "";
+      if(code){
+        try {
+          window.sessionStorage.setItem(GOOGLE_LINK_CODE_KEY, code);
+        } catch(e){}
+        params.delete("googleLoginCode");
+        var rest = params.toString();
+        window.history.replaceState(null, "",
+          window.location.pathname + (rest ? "?" + rest : "") +
+          window.location.hash);
+      } else {
+        try {
+          code = window.sessionStorage.getItem(GOOGLE_LINK_CODE_KEY) || "";
+        } catch(e){}
+      }
+    } catch(e){}
+    if(!code) return false;
+    googleLinkCode = code;
+    googleLinkActive = true;
+    $("welcomeGate").hidden = true;
+    document.body.classList.add("gate-open");
+    $("googleLinkGate").hidden = false;
+    renderGoogleLinkButton();
+    return true;
+  }
+
   function googleLogin(btn){
+    /* The app signs in through the external browser and never
+       needs the client ID, so it goes first: an empty ID must
+       not stop it with 設定中. */
+    if(isNativeApp()){
+      nativeGoogleLogin(btn);
+      return;
+    }
     if(!GOOGLE_CLIENT_ID){
       showToast("Googleログインは設定中です");
       return;
     }
-    btn.disabled = true;
-    loadProviderScript("https://accounts.google.com/gsi/client")
-      .then(function(){
-        if(!window.google || !google.accounts || !google.accounts.id){
-          throw new Error("gis unavailable");
-        }
-        google.accounts.id.initialize({
-          client_id: GOOGLE_CLIENT_ID,
-          callback: function(response){
-            if(response && response.credential){
-              finishOAuthLogin("Google", "/auth/google",
-                { credential: response.credential }, btn);
-            } else {
-              btn.disabled = false;
-              showToast("Googleでログインできませんでした");
-            }
-          }
-        });
-        google.accounts.id.prompt(function(notification){
-          if(notification &&
-             (notification.isNotDisplayed() ||
-              notification.isSkippedMoment())){
-            btn.disabled = false;
-            showToast("Googleでログインできませんでした。もう一度お試しください");
-          }
-        });
-      })
-      .catch(function(){
-        btn.disabled = false;
-        showToast("Googleログインを読み込めませんでした");
-      });
+    openGoogleModal(btn);
   }
   Array.prototype.forEach.call(
     document.querySelectorAll("[data-oauth]"), function(btn){
@@ -6903,6 +7329,139 @@
         googleLogin(btn);
       });
     });
+
+  /* ---------------- Swipe back (native app only) ----------------
+     A rightward swipe starting at the left edge goes back,
+     exactly like the screen's own back button, on every
+     screen that has one (search results, video detail
+     including saved playback, word detail, settings). Tab
+     top screens have nowhere to go back to and ignore it.
+     The web page never gets this: the handlers are only
+     registered in the native shell, and the gesture is
+     strict (edge start, mostly horizontal, long enough) so
+     vertical scrolling, the subtitle list, buttons, sheets,
+     the help tour, recording and the landscape screen are
+     never disturbed. The screen follows the finger and
+     springs back if the swipe falls short. */
+  var SWIPE_BACK_BUTTONS = {
+    results: "resultsBack",
+    detail: "detailBack",
+    word: "wordBack",
+    settings: "settingsBack"
+  };
+  var swipeBack = null;
+  function swipeBackBlocked(){
+    if(window.innerWidth > window.innerHeight) return true;
+    if(googleLinkActive || welcomeGateOpen || helpOpen) return true;
+    if(!$("googleModal").hidden) return true;
+    if(!$("wordSheet").hidden || !$("jaSheet").hidden) return true;
+    if(recording) return true;
+    if(view === "detail" &&
+       $("detailBody").classList.contains("record-open")) return true;
+    return false;
+  }
+  function resetSwipeBack(el, animate){
+    if(!el) return;
+    if(animate){
+      el.style.transition = "transform .18s ease";
+      el.style.transform = "";
+      setTimeout(function(){
+        el.classList.remove("swipe-back-dragging");
+        el.style.transition = "";
+        el.style.transform = "";
+      }, 200);
+    } else {
+      el.classList.remove("swipe-back-dragging");
+      el.style.transition = "";
+      el.style.transform = "";
+    }
+  }
+  if(isNativeApp()){
+    document.documentElement.classList.add("native-app");
+    document.addEventListener("touchstart", function(e){
+      swipeBack = null;
+      if(e.touches.length !== 1) return;
+      var backId = SWIPE_BACK_BUTTONS[view];
+      if(!backId || swipeBackBlocked()) return;
+      var t = e.touches[0];
+      if(t.clientX > 28) return;
+      var target = e.target;
+      if(target && target.closest &&
+         target.closest("button,a,input,select,textarea," +
+           "[contenteditable],.tabbar")) return;
+      swipeBack = {
+        id: t.identifier, startX: t.clientX, startY: t.clientY,
+        dx: 0, dy: 0, engaged: false, cancelled: false,
+        el: $("view-" + view), backId: backId
+      };
+    }, { passive: true });
+    document.addEventListener("touchmove", function(e){
+      if(!swipeBack || swipeBack.cancelled) return;
+      if(e.touches.length !== 1){
+        swipeBack.cancelled = true;
+        resetSwipeBack(swipeBack.el, swipeBack.engaged);
+        return;
+      }
+      var t = e.touches[0];
+      if(t.identifier !== swipeBack.id) return;
+      swipeBack.dx = t.clientX - swipeBack.startX;
+      swipeBack.dy = t.clientY - swipeBack.startY;
+      if(!swipeBack.engaged){
+        /* Vertical first means scrolling: give the gesture up
+           for good, so the list scrolls as usual. */
+        if(Math.abs(swipeBack.dy) > 10 &&
+           Math.abs(swipeBack.dy) >= Math.abs(swipeBack.dx)){
+          swipeBack.cancelled = true;
+          return;
+        }
+        if(swipeBack.dx > 10 &&
+           swipeBack.dx > Math.abs(swipeBack.dy) * 1.5){
+          swipeBack.engaged = true;
+          swipeBack.el.classList.add("swipe-back-dragging");
+          swipeBack.el.style.transition = "none";
+        } else {
+          return;
+        }
+      }
+      if(e.cancelable) e.preventDefault();
+      var shift = Math.max(0,
+        Math.min(swipeBack.dx, window.innerWidth * 0.6));
+      swipeBack.el.style.transform = "translateX(" + shift + "px)";
+    }, { passive: false });
+    function endSwipeBack(e){
+      if(!swipeBack) return;
+      var state = swipeBack;
+      swipeBack = null;
+      if(state.cancelled || !state.engaged) return;
+      var goBack = state.dx >= 70 &&
+        state.dx > Math.abs(state.dy) * 1.5;
+      if(!goBack){
+        resetSwipeBack(state.el, true);
+        return;
+      }
+      var reduceMotion = window.matchMedia &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if(reduceMotion){
+        resetSwipeBack(state.el, false);
+        $(state.backId).click();
+        return;
+      }
+      state.el.style.transition = "transform .18s ease";
+      state.el.style.transform = "translateX(100%)";
+      setTimeout(function(){
+        $(state.backId).click();
+        resetSwipeBack(state.el, false);
+      }, 180);
+    }
+    document.addEventListener("touchend", endSwipeBack,
+      { passive: true });
+    document.addEventListener("touchcancel", function(){
+      if(!swipeBack) return;
+      var state = swipeBack;
+      swipeBack = null;
+      if(state.engaged) resetSwipeBack(state.el, true);
+    }, { passive: true });
+  }
 
   /* ---------------- First-run screen ----------------
      Shown once, the very first time the site/app opens: sign up
@@ -6917,6 +7476,7 @@
     catch(e){}
   }
   function maybeShowWelcomeGate(){
+    if(googleLinkActive) return false;
     var seen = false, helpSeen = false;
     try {
       seen = window.localStorage.getItem(WELCOME_GATE_KEY) === "1";
@@ -13382,11 +13942,20 @@
      /^(INPUT|TEXTAREA|SELECT)$/.test(initialActive.tagName)){
     initialActive.blur();
   }
-  handleRoute(true);
-  if(!maybeShowWelcomeGate()) maybeShowFirstHelp();
+  /* Opened from the app's external-browser sign-in, only the
+     link screen shows: no routing into the app, no first-run
+     screen, no help tour. */
+  var googleLinkShown = maybeShowGoogleLinkGate();
+  if(!googleLinkShown){
+    handleRoute(true);
+    if(!maybeShowWelcomeGate()) maybeShowFirstHelp();
+  }
+  /* A Google sign-in started before the app was closed keeps
+     polling after the restart, until its code expires. */
+  if(isNativeApp()) resumeGooglePending();
   /* Signed in with a token: pull the account data and merge it
      in the background, without blocking the first search. */
-  if(accountEmail && syncToken) pullSyncNow();
+  if(!googleLinkShown && accountEmail && syncToken) pullSyncNow();
 })();
 </script>
 </body>
