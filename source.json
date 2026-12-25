@@ -3,7 +3,7 @@
   "identifier": "dev.pages.pronunciationshadowing.shadoreco.source",
   "subtitle": "英語発音シャドーイング",
   "description": "単語やフレーズを検索すると、その言葉を話しているYouTube動画が出てきます。動画に合わせてシャドーイングして録音すると、発音のフィードバックももらえます。",
-  "iconURL": "https://github.com/SoBerkelium/shadoreco/releases/download/v1.0.5/icon-512.png",
+  "iconURL": "https://github.com/SoBerkelium/shadoreco/releases/download/v1.0.6/icon-512.png",
   "website": "https://pronunciation-shadowing.pages.dev",
   "tintColor": "#0a84ff",
   "apps": [
@@ -13,17 +13,17 @@
       "developerName": "So",
       "subtitle": "英語発音シャドーイング",
       "localizedDescription": "単語やフレーズを検索すると、その言葉を話しているYouTube動画が出てきます。動画に合わせてシャドーイングして録音すると、発音のフィードバックももらえます。字幕の単語をタップすれば意味を見て単語帳にも入れられます。",
-      "iconURL": "https://github.com/SoBerkelium/shadoreco/releases/download/v1.0.5/icon-512.png",
+      "iconURL": "https://github.com/SoBerkelium/shadoreco/releases/download/v1.0.6/icon-512.png",
       "tintColor": "#0a84ff",
       "screenshotURLs": [],
       "category": "education",
       "versions": [
         {
-          "version": "1.0.5",
+          "version": "1.0.6",
           "date": "2026-12-25",
           "localizedDescription": "最初のリリース",
-          "downloadURL": "https://github.com/SoBerkelium/shadoreco/releases/download/v1.0.5/Shadoreco.ipa",
-          "size": 1640756,
+          "downloadURL": "https://github.com/SoBerkelium/shadoreco/releases/download/v1.0.6/Shadoreco.ipa",
+          "size": 1640008,
           "minOSVersion": "16.0"
         }
       ],
