@@ -28,6 +28,7 @@ const date = process.env.RELEASE_DATE || new Date().toISOString().slice(0, 10);
 
 const source = {
   name: 'シャドレコ',
+  identifier: 'dev.pages.pronunciationshadowing.shadoreco.source',
   subtitle: '英語発音シャドーイング',
   description:
     '単語やフレーズを検索すると、その言葉を話しているYouTube動画が出てきます。動画に合わせてシャドーイングして録音すると、発音のフィードバックももらえます。',
@@ -44,6 +45,7 @@ const source = {
         '単語やフレーズを検索すると、その言葉を話しているYouTube動画が出てきます。動画に合わせてシャドーイングして録音すると、発音のフィードバックももらえます。字幕の単語をタップすれば意味を見て単語帳にも入れられます。',
       iconURL,
       tintColor: '#0a84ff',
+      screenshotURLs: [],
       category: 'education',
       versions: [
         {
