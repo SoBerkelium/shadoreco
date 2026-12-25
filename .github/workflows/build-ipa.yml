@@ -16,7 +16,7 @@ on:
       - "v*"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-ipa:
@@ -79,3 +79,11 @@ jobs:
             source.json
             icon-512.png
           if-no-files-found: error
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          gh release create "${RELEASE_TAG}" Shadoreco.ipa icon-512.png --title "シャドレコ ${RELEASE_TAG}" --notes "AltStore Classic / SideStore向け未署名IPA" || gh release upload "${RELEASE_TAG}" Shadoreco.ipa icon-512.png --clobber
+          ls -l Shadoreco.ipa
