@@ -819,7 +819,8 @@
   #loopBtn[aria-pressed="true"]{background:var(--tint);color:#fff}
   /* AI question button, saved-video screen only, right of
      the partial-repeat button. */
-  #aiAskBtn{display:none;font-size:13px;font-weight:800;letter-spacing:.04em}
+  #aiAskBtn{display:none;color:var(--tint-text)}
+  #aiAskBtn svg{display:block}
   #view-detail.saved-full #aiAskBtn{display:inline-flex}
   .speed-seg{
     display:flex;gap:2px;flex:none;
@@ -2788,7 +2789,7 @@
         <button type="button" class="ctl icon-ctl" id="loopBtn" aria-pressed="false" aria-label="部分リピート" title="部分リピート">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>
         </button>
-        <button type="button" class="ctl icon-ctl" id="aiAskBtn" aria-label="AIにこの動画について質問" title="AIに質問">AI</button>
+        <button type="button" class="ctl icon-ctl" id="aiAskBtn" aria-label="AIにこの動画について質問" title="AIに質問"><svg width="27" height="27" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="14" cy="2.6" r="1.5" fill="currentColor" stroke="none"/><path d="M14 6.4V4.2"/><path d="M3.4 11.8v3.4M24.6 11.8v3.4"/><rect x="5.5" y="6.5" width="17" height="13.5" rx="4.5"/><circle cx="10.8" cy="12.3" r="1.65" fill="currentColor" stroke="none"/><circle cx="17.2" cy="12.3" r="1.65" fill="currentColor" stroke="none"/><path d="M11 16.3q3 2 6 0"/><text x="14.4" y="26.4" text-anchor="middle" font-size="6" font-weight="800" letter-spacing=".8" fill="currentColor" stroke="none">AI</text></svg></button>
         <div class="speed-seg" role="group" aria-label="再生速度">
           <button type="button" data-speed="0.5" aria-pressed="false" aria-label="再生速度 0.5倍">0.5×</button>
           <button type="button" data-speed="1" aria-pressed="true" aria-label="再生速度 1倍">1×</button>
@@ -19349,18 +19350,21 @@
      the model button plays: the embedded diagnostic MP3 on
      its day, otherwise the AI native voice for that exact
      text (cached per text, so it is generated at most once).
-     The shadowing page's model is the video speaker, whose
-     audio cannot be measured here, so it gets the native
-     conversational range instead. */
+     On the shadowing page the video's own audio cannot be
+     extracted or measured (embedded playback only), so an
+     AI voice generated from the subtitle sentence is
+     measured instead and always labelled as that substitute
+     -- never as the original speaker. */
   var modelPitchCache = {};
   function measureModelPitch(ctx){
-    /* Shadowing compares against the original subtitle
-       segment timing only: the video speaker's pitch cannot
-       be obtained here, and an AI voice must not be passed
-       off as the original. Practice compares against the
-       model audio; a word compares against its dictionary
-       recording when one exists, otherwise the AI model. */
-    if(!ctx || ctx.kind === "detail") return Promise.resolve(null);
+    /* Shadowing: timing comes from the original subtitle
+       segment, voice height from an AI voice generated from
+       the subtitle sentence and measured here (the video's
+       own audio cannot be extracted). Practice compares
+       against the model audio; a word compares against its
+       dictionary recording when one exists, otherwise the
+       AI model. */
+    if(!ctx) return Promise.resolve(null);
     var dictAudio = "";
     if(ctx.kind === "word" && ctx.entry && ctx.entry.detail &&
        ctx.entry.detail.phonetics){
@@ -19383,7 +19387,8 @@
         .then(function(url){ return fetch(url); })
         .then(function(res){ return res.blob(); });
     }
-    var source = "AIお手本音声";
+    var source = ctx.kind === "detail" ?
+      "字幕文から生成したAIお手本音声" : "AIお手本音声";
     var blobPromise;
     if(ctx.kind === "practice" && ctx.practiceEntry &&
        ctx.practiceEntry.isDiagnostic && MODEL_SENTENCE_AUDIO){
@@ -19414,6 +19419,13 @@
       })
     ]).catch(function(){ return null; });
     modelPitchCache[key] = p;
+    /* A failed measurement must not stick for the session:
+       the next recording retries the model voice. */
+    p.then(function(measured){
+      if(!measured && modelPitchCache[key] === p){
+        delete modelPitchCache[key];
+      }
+    });
     return p;
   }
   /* Judge the measured voice only against the model voice
@@ -19462,7 +19474,7 @@
         "似ている度合いには高低の幅だけを入れ、中央値の差は含めていません。");
     } else {
       lines.push((kind === "detail" ?
-        "元の動画の声の高さは取得できないので、" :
+        "字幕文から生成したAIお手本音声がこの録音では測れていないので、" :
         "お手本の声はこの録音では測れていないので、") +
         "中央値" + Math.round(median) + "Hzは実測値としてだけ示し、" +
         "高くすべきか低くすべきかは判定しません。" +
@@ -19506,7 +19518,7 @@
       verdict = "結論：中央値" + Math.round(median) +
         "Hzそのものへの上げ下げの指示はしません。" +
         (kind === "detail" ?
-          "元の声の高さが取得できないため、この項目は判定なしです。" :
+          "AIお手本の声が測れていないため、この項目は判定なしです。" :
           "お手本の声が測れていないため、この項目は判定なしです。");
     }
     /* Intonation width, judged against the model's width
@@ -19519,7 +19531,7 @@
         "つ分（よく出る範囲" + Math.round(pitch.p10Hz) + "〜" +
         Math.round(pitch.p90Hz) +
         "Hz）です。" + (kind === "detail" ?
-          "元の声の高低の幅は取得できないので、広い・狭いの判定はしません。" :
+          "AIお手本の幅が測れていないので、広い・狭いの判定はしません。" :
           "お手本の幅が測れていないので、広い・狭いの判定はしません。");
     } else if(widthDiffSt < -2){
       widthState = widthDiffSt < -3.5 ? "flat" : "narrow";
@@ -20279,10 +20291,16 @@
       var pitch = resolved[1];
       var modelPitch = resolved[2];
       /* Every comparison names its source and uses its
-         measured numbers: the original subtitle segment for
-         shadowing, the model audio for practice, the
-         dictionary recording or AI model for a word. A
-         measured model duration replaces any guide length. */
+         measured numbers. Shadowing: length/pace/gaps against
+         the original subtitle segment timing, voice height
+         against the AI voice generated from the subtitle
+         sentence and measured here -- the video's own audio
+         cannot be extracted, so that AI voice is the named
+         substitute, never the original. Practice: the model
+         audio. A word: its dictionary recording, else the AI
+         model. A measured model duration replaces any guide
+         length (except shadowing, where the segment timing
+         stays the length baseline). */
       if(ctx.kind !== "detail" && modelPitch &&
          modelPitch.durationSec > 0){
         ctx.targetDurationMs = modelPitch.durationSec * 1000;
@@ -20292,20 +20310,28 @@
         (ctx.modelTiming ? ctx.modelTiming.source : "元の字幕区間") :
         (modelPitch && modelPitch.source) ||
         (ctx.kind === "word" ? "AIお手本" : "お手本音声");
+      /* The voice-height comparison has its own named source:
+         on the shadowing page it is the AI substitute, while
+         modelLabel there is the subtitle segment timing. */
+      var pitchLabel = (modelPitch && modelPitch.source) ||
+        (ctx.kind === "detail" ? "字幕文から生成したAIお手本音声" :
+         modelLabel);
+      var pitchShort = ctx.kind === "detail" ? "AIお手本" :
+        pitchLabel;
       var modelAvgWordMs = ctx.targetDurationMs &&
         targetWords.length ?
         ctx.targetDurationMs / targetWords.length : null;
       var modelWpm = ctx.targetDurationMs && targetWords.length ?
         targetWords.length / (ctx.targetDurationMs / 60000) : null;
       var pitchInfo = judgePitch(pitch, modelPitch, ctx.kind);
-      if(pitchInfo && modelLabel !== "お手本"){
+      if(pitchInfo && pitchShort !== "お手本"){
         pitchInfo.lines = pitchInfo.lines.map(function(l){
-          return l.replace(/お手本/g, modelLabel);
+          return l.replace(/お手本/g, pitchShort);
         });
         pitchInfo.verdict =
-          pitchInfo.verdict.replace(/お手本/g, modelLabel);
+          pitchInfo.verdict.replace(/お手本/g, pitchShort);
         pitchInfo.widthVerdict =
-          pitchInfo.widthVerdict.replace(/お手本/g, modelLabel);
+          pitchInfo.widthVerdict.replace(/お手本/g, pitchShort);
       }
       var clearPhonemes = {};
       var phonemeChips = null;
@@ -21039,7 +21065,7 @@
           Math.abs(endMove).toFixed(1) + "つ分" +
           (endMove >= 0 ? "上がって" : "下がって") + "終わっています" +
           (modelPitch && modelPitch.endMoveSt != null ?
-            "（お手本は半音" +
+            "（" + pitchShort + "は半音" +
             Math.abs(modelPitch.endMoveSt).toFixed(1) + "つ分" +
             (modelPitch.endMoveSt >= 0 ? "上がって" : "下がって") +
             "終わります）" : "") + "。";
@@ -21728,15 +21754,13 @@
           value: Math.round(pitch.medianHz) + "Hz",
           note: "よく出る範囲は" + Math.round(pitch.p10Hz) +
             "〜" + Math.round(pitch.p90Hz) + "Hz" +
-            (modelPitch ? "。" + modelLabel + "の中央値は" +
+            (modelPitch ? "。" + pitchLabel + "の中央値は" +
               Math.round(modelPitch.medianHz) + "Hz" : "") });
         metrics.push({ label: "声の高低の幅",
           value: "半音" + pitch.semitones.toFixed(1) + "つ分",
-          note: modelPitch ? modelLabel + "は半音" +
+          note: modelPitch ? pitchLabel + "は半音" +
               modelPitch.semitones.toFixed(1) + "つ分" :
-              (ctx.kind === "detail" ?
-                "元の声の幅は取得できないため判定なし" :
-                modelLabel + "の幅は測れていないため判定なし") });
+              pitchLabel + "の幅は測れていないため判定なし" });
       }
 
       /* The one next fix, with a drill that can be done now. */
@@ -22069,7 +22093,8 @@
            matchRatio >= 0.5){
           var modelSec = ctx.targetDurationMs / 1000;
           goodPoints.push("文全体は" + (speechMs / 1000).toFixed(2) +
-            "秒で、" + (ctx.kind === "practice" &&
+            "秒で、" + (ctx.kind === "detail" ? modelLabel :
+              ctx.kind === "practice" &&
               !isDiagnosticPractice ? "目安" : "お手本") +
             modelSec.toFixed(2) + "秒との差は" +
             Math.abs(speechMs / 1000 - modelSec).toFixed(2) + "秒（" +
@@ -22092,15 +22117,15 @@
             goodPoints.push("声の高低の幅は半音" +
               pitch.semitones.toFixed(1) + "つ分（よく出る範囲" +
               Math.round(pitch.p10Hz) + "〜" + Math.round(pitch.p90Hz) +
-              "Hz）で、お手本の半音" +
+              "Hz）で、" + pitchShort + "の半音" +
               modelPitch.semitones.toFixed(1) + "つ分との差は半音" +
               Math.abs(pitchInfo.widthDiffSt).toFixed(1) +
-              "つ分です。お手本に近い動きです");
+              "つ分です。" + pitchShort + "に近い動きです");
           }
           if(pitchInfo.direction === "keep" &&
              pitchInfo.comparableModel && modelPitch){
             goodPoints.push("声の中央値は" +
-              Math.round(pitch.medianHz) + "Hzで、お手本の" +
+              Math.round(pitch.medianHz) + "Hzで、" + pitchShort + "の" +
               Math.round(modelPitch.medianHz) +
               "Hzとの差は半音" +
               Math.abs(pitchInfo.modelDiffSt).toFixed(1) + "つ分です" +
@@ -22431,7 +22456,7 @@
             lines: detailLines(
               "文全体の声の高さ",
               "あなたの中央値は" + Math.round(pitch.medianHz) +
-                "Hz、お手本は" + Math.round(modelPitch.medianHz) +
+                "Hz、" + pitchShort + "は" + Math.round(modelPitch.medianHz) +
                 "Hzで、差は半音" +
                 Math.abs(pitchInfo.modelDiffSt).toFixed(1) + "つ分" +
                 (raise ? "低いです。" : "高いです。"),
@@ -22462,7 +22487,7 @@
               "文全体の声の高低",
               "あなたの幅は半音" + pitch.semitones.toFixed(1) +
                 "つ分（よく出る範囲" + Math.round(pitch.p10Hz) + "〜" +
-                Math.round(pitch.p90Hz) + "Hz）、お手本は半音" +
+                Math.round(pitch.p90Hz) + "Hz）、" + pitchShort + "は半音" +
                 modelPitch.semitones.toFixed(1) + "つ分で、" +
                 (tooWide ?
                   "半音" + pitchInfo.widthDiffSt.toFixed(1) +
@@ -22476,7 +22501,7 @@
                 "強い語だけを半音2〜3つ分上げ、弱い語では声を跳ねさせず、文末で落とします。" :
                 "強い語では顎を開けて声を半音2〜3つ分上げ、弱い語と文末では息を抜いて半音2〜3つ分落とします。",
               "強い語だけを高く打って文全体を5回言います。",
-              "高低の幅をお手本の半音" +
+              "高低の幅を" + pitchShort + "の半音" +
                 modelPitch.semitones.toFixed(1) +
                 "つ分の前後1.5つ分以内にすること。")
           });
@@ -22516,13 +22541,13 @@
           unmeasured.push("文末の上げ下げ（字幕から文の種類が分からないため判定していません）");
         }
         if(ctx.kind === "detail"){
-          unmeasured.push("元の動画の声の高さと高低の動き（元の音声そのもののピッチを取得できないため、比較と似ている度合いから外しています）");
-          unmeasured.push("元の単語ごとの正確な長さと間（字幕区間全体の長さとの比較のみです）");
+          unmeasured.push("元の動画の声そのものの高さと高低の動き（動画の音声は取り出して解析できないため聞いていません。代わりに字幕文から生成したAIお手本音声を実測して比べています）");
+          unmeasured.push("元の単語ごとの正確な長さと間（字幕区間全体の長さと1語平均との比較のみです）");
         }
         if(!pitch){
           unmeasured.push("声の高さと高低の幅（録音から測れませんでした）");
-        } else if(!modelPitch && ctx.kind !== "detail"){
-          unmeasured.push(modelLabel +
+        } else if(!modelPitch){
+          unmeasured.push(pitchLabel +
             "の声の高さ（測れなかったため、声の高さと高低の幅の判定と似ている度合いへの算入はしていません）");
         }
         if(ctx.kind !== "detail" && !ctx.modelMeasured){
@@ -22607,27 +22632,57 @@
         similarityItems.push({
           label: "声の高さと高低の動き",
           score: Math.round(pitchScore),
-          detail: modelLabel + "の中央値は" +
+          detail: pitchLabel + "の中央値は" +
             Math.round(modelPitch.medianHz) + "Hz、あなたは" +
             Math.round(pitch.medianHz) + "Hzで半音" +
             Math.abs(simDiffSt).toFixed(1) + "つ分" +
             (simDiffSt < -0.3 ? "低く" :
              simDiffSt > 0.3 ? "高く" : "ほぼ同じ高さで") +
-            "、高低の幅は" + modelLabel + "が半音" +
+            "、高低の幅は" + pitchShort + "が半音" +
             modelPitch.semitones.toFixed(1) + "つ分、あなたは半音" +
-            pitch.semitones.toFixed(1) + "つ分です",
+            pitch.semitones.toFixed(1) + "つ分です" +
+            (modelPitch.durationSec > 0 ?
+              "（" + pitchShort + "の長さは" +
+              modelPitch.durationSec.toFixed(2) + "秒、あなたは" +
+              (speechMs ? (speechMs / 1000).toFixed(2) + "秒" :
+               "発話時間が測れていません") + "）" : ""),
           weight: 0.15
         });
-      } else if(ctx.kind === "detail"){
-        similarityExcluded.push(
-          "元の声の高さと高低の動き（元の音声ピッチを取得できないため）");
       } else {
         similarityExcluded.push("声の高さと高低の動き（" +
-          modelLabel + "の声が測れなかったため）");
+          pitchLabel + "の声が測れなかったため）");
       }
       var simWeightSum = similarityItems.reduce(function(a, x){
         return a + x.weight;
       }, 0);
+      /* What was actually compared, stated plainly. On the
+         shadowing page the video's own audio is never heard
+         by the analysis: subtitle segment timing plus the
+         measured AI substitute stand in for it. */
+      var basis = ctx.kind === "detail" ?
+        "比べた材料：動画の音声そのものは取り出して解析できないため、元の声は聞いていません。" +
+        "長さ・速さ・単語の間は" + modelLabel +
+        (ctx.targetDurationMs && modelAvgWordMs ?
+          "（" + (ctx.targetDurationMs / 1000).toFixed(2) + "秒・1語平均" +
+          sec(modelAvgWordMs) + "）" : "（長さが取得できていません）") +
+        "と、声の高さ・高低は元の代わりに" + pitchLabel +
+        (modelPitch ?
+          "（長さ" + modelPitch.durationSec.toFixed(2) + "秒・中央値" +
+          Math.round(modelPitch.medianHz) + "Hz・高低の幅は半音" +
+          modelPitch.semitones.toFixed(1) + "つ分）を実測して" :
+          "（今回は測れなかったため声の高さは判定なしで）") +
+        "、あなたの録音（" +
+        (speechMs ? (speechMs / 1000).toFixed(2) + "秒" : "発話時間は未測定") +
+        (pitch ? "・中央値" + Math.round(pitch.medianHz) +
+          "Hz・高低の幅は半音" + pitch.semitones.toFixed(1) + "つ分" : "") +
+        "）と比べています。" :
+        "比べた材料：" + pitchLabel + "そのものを実測して" +
+        (modelPitch ?
+          "（長さ" + modelPitch.durationSec.toFixed(2) + "秒・中央値" +
+          Math.round(modelPitch.medianHz) + "Hz・高低の幅は半音" +
+          modelPitch.semitones.toFixed(1) + "つ分）" :
+          "（今回は測れていません）") +
+        "、あなたの録音と比べています。";
       var similarity = {
         percent: simWeightSum ? Math.round(
           similarityItems.reduce(function(a, x){
@@ -22636,8 +22691,10 @@
         items: similarityItems,
         excluded: similarityExcluded,
         sourceLabel: modelLabel,
+        basis: basis,
         title: ctx.kind === "detail" ?
-          "元の動画との似ている度合い" :
+          (modelPitch ? "字幕タイミングとAIお手本との似ている度合い" :
+           "元の字幕区間との似ている度合い") :
           modelLabel + "との似ている度合い"
       };
       var verdict = !heardWords.length ? "聞き取れませんでした" :
@@ -22663,12 +22720,17 @@
         goodPoints: goodPoints, badPoints: badPoints,
         pitchInfo: pitchInfo, pitch: pitch, unmeasured: unmeasured,
         similarity: similarity, modelLabel: modelLabel,
+        pitchLabel: pitchLabel, pitchShort: pitchShort,
         modelPitch: modelPitch, scoreReasons: scoreReasons,
         timingOk: timingOk,
-        criteria: "採点基準：比較の相手は" + modelLabel +
-          "です。聞き取れた文の一致、単語時刻から測った弱形の長さと単語の間、" +
+        criteria: "採点基準：" + (ctx.kind === "detail" ?
+          "長さ・速さの比較の相手は" + modelLabel +
+          "、声の高さ・高低の比較の相手は元の代わりの" + pitchLabel +
+          "です（動画の音声そのものは聞いていません）。" :
+          "比較の相手は" + modelLabel + "です。") +
+          "聞き取れた文の一致、単語時刻から測った弱形の長さと単語の間、" +
           modelLabel + "との全体の長さの比" +
-          (modelPitch ? "、" + modelLabel +
+          (modelPitch ? "、" + pitchLabel +
             "と比べた声の高さと高低の幅" :
             "だけ（声の高さは相手が測れていないので入れていません）") +
           "を、" +
@@ -22776,6 +22838,12 @@
       simHead.appendChild(simTitle);
       simHead.appendChild(simPct);
       simBox.appendChild(simHead);
+      if(sim.basis){
+        var simBasis = document.createElement("div");
+        simBasis.className = "fb-similarity-note";
+        simBasis.textContent = sim.basis;
+        simBox.appendChild(simBasis);
+      }
       sim.items.forEach(function(item){
         var row = document.createElement("div");
         row.className = "fb-similarity-item";
@@ -22851,8 +22919,14 @@
         numSpan("高低の幅",
           "半音" + analysis.pitch.semitones.toFixed(1) + "つ分");
         if(analysis.modelPitch){
-          numSpan("お手本の中央値",
+          numSpan((analysis.pitchShort || "お手本") + "の中央値",
             Math.round(analysis.modelPitch.medianHz) + "Hz");
+          numSpan((analysis.pitchShort || "お手本") + "の高低の幅",
+            "半音" + analysis.modelPitch.semitones.toFixed(1) + "つ分");
+          if(analysis.modelPitch.durationSec > 0){
+            numSpan((analysis.pitchShort || "お手本") + "の長さ",
+              analysis.modelPitch.durationSec.toFixed(2) + "秒");
+          }
         }
         pitchSec.appendChild(nums);
         analysis.pitchInfo.lines.forEach(function(line){
